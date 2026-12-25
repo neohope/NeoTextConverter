@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>文本格式转换器 · Markdown 转 HTML</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Navigation Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/>
+            <polyline points="14 2 14 8 20 8"/>
+            <path d="m8 13 2 2-2 2"/>
+            <path d="m14 17 2-2-2-2"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-title">文本格式转换器</span>
+          <span class="brand-badge">离线独立版</span>
+        </div>
+      </div>
+
+      <div class="format-bar">
+        <label class="format-label" for="converterSelect">转换通道</label>
+        <select id="converterSelect" class="select-control format-select" aria-label="选择格式转换通道">
+          <option value="md-to-html">Markdown → HTML</option>
+        </select>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="batchBtn" class="btn btn-secondary" type="button" title="批量转换多个 Markdown 文件">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          批量转换
+        </button>
+        <button id="convertNowBtn" class="btn btn-primary" type="button" title="立即执行转换 (Ctrl+Enter)">
+          立即转换
+        </button>
+      </div>
+    </header>
+
+    <!-- Options Bar -->
+    <section class="options-bar" aria-label="转换选项">
+      <div class="option-group">
+        <span class="option-label">输出模式</span>
+        <div class="segmented" role="group" aria-label="输出模式">
+          <button type="button" class="seg-btn active" data-output-mode="full">完整 HTML 文档</button>
+          <button type="button" class="seg-btn" data-output-mode="fragment">仅 HTML 片段</button>
+        </div>
+      </div>
+
+      <div class="option-group" id="themeGroup">
+        <span class="option-label">样式主题</span>
+        <select id="themeSelect" class="select-control">
+          <option value="github">GitHub 简约</option>
+          <option value="reading">优雅阅读</option>
+          <option value="tech">技术文档</option>
+          <option value="dark">深色极客</option>
+        </select>
+      </div>
+
+      <div class="option-group" id="titleGroup">
+        <span class="option-label">文档标题</span>
+        <input id="titleInput" class="text-control" type="text" placeholder="自动识别首个 # 标题">
+      </div>
+
+      <div class="option-toggles">
+        <label class="toggle-chip" title="自动移除 script、事件属性和危险链接，生成安全 HTML">
+          <input id="sanitizeToggle" type="checkbox" checked>
+          <span>防 XSS 安全过滤</span>
+        </label>
+        <label class="toggle-chip" title="将单个换行直接转换为 <br>">
+          <input id="hardWrapsToggle" type="checkbox">
+          <span>硬换行</span>
+        </label>
+        <label class="toggle-chip" title="将 --、---、... 等转为标准排版符号">
+          <input id="typographerToggle" type="checkbox">
+          <span>智能标点</span>
+        </label>
+        <label class="toggle-chip" title="输入内容变化后自动实时转换">
+          <input id="autoConvertToggle" type="checkbox" checked>
+          <span>实时自动转换</span>
+        </label>
+      </div>
+    </section>
+
+    <!-- Split Workspace -->
+    <main class="workspace">
+      <!-- Left: Markdown Input -->
+      <section class="pane pane-input" id="inputPane">
+        <div class="pane-header">
+          <div class="pane-title-wrap">
+            <h2 class="pane-title">Markdown 输入</h2>
+            <span id="currentFileName" class="file-pill hidden"></span>
+          </div>
+          <div class="pane-actions">
+            <input id="fileInput" type="file" accept=".md,.markdown,.mdown,.txt,text/markdown,text/plain" hidden>
+            <button id="uploadBtn" class="btn btn-ghost btn-sm" type="button">上传文件</button>
+            <button id="sampleBtn" class="btn btn-ghost btn-sm" type="button">示例</button>
+            <button id="clearBtn" class="btn btn-ghost btn-sm btn-danger-ghost" type="button">清空</button>
+          </div>
+        </div>
+
+        <div class="editor-wrap" id="dropZone">
+          <textarea
+            id="mdInput"
+            class="md-editor"
+            spellcheck="false"
+            placeholder="在此输入或粘贴 Markdown 内容，或将 .md / .markdown 文件拖拽到此处...&#10;&#10;支持标题、列表、表格、代码块、任务列表、脚注等 GFM 语法。"
+          ></textarea>
+          <div id="dropOverlay" class="drop-overlay hidden">
+            <div class="drop-overlay-card">
+              <strong>松开鼠标导入 Markdown 文件</strong>
+              <span>支持 .md / .markdown / .txt</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="pane-footer">
+          <span id="inputStats">0 行 · 0 词 · 0 字符</span>
+          <span class="hint-text">支持拖拽上传 · Tab 缩进 · 本地离线处理</span>
+        </div>
+      </section>
+
+      <!-- Right: HTML Output -->
+      <section class="pane pane-output">
+        <div class="pane-header">
+          <div class="segmented" role="tablist" aria-label="HTML 输出视图">
+            <button id="tabPreview" class="seg-btn active" type="button" role="tab" aria-selected="true">渲染预览</button>
+            <button id="tabSource" class="seg-btn" type="button" role="tab" aria-selected="false">HTML 源代码</button>
+          </div>
+          <div class="pane-actions">
+            <button id="copyBtn" class="btn btn-secondary btn-sm" type="button">复制 HTML</button>
+            <button id="downloadBtn" class="btn btn-primary btn-sm" type="button">下载 .html</button>
+          </div>
+        </div>
+
+        <div id="fragmentNotice" class="fragment-notice hidden">
+          当前输出为「仅 HTML 片段」（不含 &lt;html&gt; 外壳与样式）；右侧预览已临时套用排版样式供参考。
+        </div>
+
+        <div class="output-wrap">
+          <div id="previewPanel" class="output-panel">
+            <iframe id="previewFrame" class="preview-frame" sandbox="allow-same-origin" title="HTML 渲染预览"></iframe>
+            <div id="emptyOutput" class="empty-state">
+              <div class="empty-icon">HTML</div>
+              <p>渲染后的 HTML 预览会显示在这里</p>
+              <span>在左侧输入 Markdown，或点击「示例」快速体验</span>
+            </div>
+          </div>
+
+          <div id="sourcePanel" class="output-panel hidden">
+            <pre class="source-pre"><code id="htmlSourceCode" class="source-code"></code></pre>
+          </div>
+        </div>
+
+        <div class="pane-footer">
+          <span id="outputStats">输出 0 字符 · 耗时 0 ms</span>
+          <span id="securityStatus" class="status-badge status-safe">已启用 XSS 安全过滤</span>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Batch Convert Modal -->
+  <div id="batchModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="batchModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h3 id="batchModalTitle">批量转换 Markdown → HTML</h3>
+          <p>将沿用当前页面设置的「输出模式 / 主题 / 安全过滤」选项，打包导出为 ZIP。</p>
+        </div>
+        <button id="closeBatchModal" class="icon-close" type="button" aria-label="关闭">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <div id="batchDropArea" class="batch-drop">
+          <input id="batchFileInput" type="file" accept=".md,.markdown,.mdown,.txt" multiple hidden>
+          <p><strong>点击选择多个文件</strong>，或将文件拖拽到此区域</p>
+          <span>支持 .md / .markdown / .txt</span>
+        </div>
+
+        <ul id="batchFileList" class="batch-list"></ul>
+      </div>
+
+      <div class="modal-footer">
+        <span id="batchSummary" class="batch-summary">尚未选择文件</span>
+        <div class="modal-footer-btns">
+          <button id="clearBatchBtn" class="btn btn-ghost btn-sm" type="button">清空列表</button>
+          <button id="runBatchBtn" class="btn btn-primary" type="button" disabled>转换并下载 ZIP</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

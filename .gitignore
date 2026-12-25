@@ -1,0 +1,17 @@
+# Build outputs
+*.exe
+*.dll
+*.so
+*.dylib
+*.out
+*.test
+*.zip
+
+# Workspace & editor files
+.workbuddy-ai/
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
